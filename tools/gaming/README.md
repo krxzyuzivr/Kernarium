@@ -95,3 +95,12 @@ runs the existing starter producer on native ARM64 Linux and saves its archive
 and manifest. It compares the result with the accepted descriptor without
 changing it. A candidate that differs still requires boot validation and separate
 acceptance before the app consumer can use it.
+
+The [iOS prefix workflow](../../.github/workflows/linux-ios-prefixes.yml)
+prepares the pinned dependency sources and builds the verified device network
+and hardware graphics prefixes. Its Python build tools are checksum-pinned in
+`dependencies/apple-build-tools/archives.tsv` and fetched only by the dependency
+preparer. The hosted image and Homebrew provide build executables; production
+libraries still come only from the verified private prefixes. The archive
+preserves framework symlinks and file modes. It supplies build inputs without
+certifying rendering on the physical iPad.

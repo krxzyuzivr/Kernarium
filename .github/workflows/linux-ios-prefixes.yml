@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Linux iOS dependency prefixes
+
+on:
+  push:
+    branches: [linux-gaming]
+    paths:
+      - .github/workflows/linux-ios-prefixes.yml
+      - dependencies/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prefixes:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure replay identity from the source commit
+        run: |
+          git config --local user.name "$(git log -1 --format=%an)"
+          git config --local user.email "$(git log -1 --format=%ae)"
+
+      # Homebrew supplies build executables only. The production builders
+      # isolate their library discovery and verify their private prefixes.
+      - name: Prepare Apple build executables
+        run: |
+          brew install autoconf automake bison flex gettext libtool gperf groff make pkgconf rsync
+          for formula in bison flex gettext libtool; do
+            echo "$(brew --prefix "$formula")/bin" >> "$GITHUB_PATH"
+          done
+          python3 -c 'import sys; assert sys.version_info[:2] == (3, 15), "host tools require CPython 3.15"'
+          xcodebuild -downloadComponent MetalToolchain
+
+      - name: Prepare pinned Python build tools
+        run: |
+          dependencies/prepare.sh --archive-manifest dependencies/apple-build-tools/archives.tsv
+          python3 -m venv .build/gpu-tools-venv
+          mkdir -p .build/gpu-tool-wheels
+          wheels=()
+          while IFS=$'\t' read -r name url digest; do
+            case "$name" in ''|'#'*|name) continue ;; esac
+            cp ".build/dependency-cache/archives/$digest-$name" ".build/gpu-tool-wheels/$name"
+            wheels+=("$PWD/.build/gpu-tool-wheels/$name")
+          done < dependencies/apple-build-tools/archives.tsv
+          .build/gpu-tools-venv/bin/python -m pip install --no-index --no-deps "${wheels[@]}"
+          echo "$PWD/.build/gpu-tools-venv/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare verified iOS dependency sources
+        run: |
+          dependencies/prepare.sh --product apple-gpu-vulkan-experiment
+          dependencies/prepare.sh --product ios-network
+
+      - name: Build the iOS network prefix
+        run: dependencies/build-ios-network.sh --platform ios --jobs 2
+
+      - name: Build the iOS hardware graphics prefix
+        run: dependencies/build-apple-gpu.sh --platform ios --jobs 2
+
+      - name: Verify and archive the prefixes
+        run: |
+          dependencies/build-ios-network.sh --platform ios --verify-only
+          dependencies/build-apple-gpu.sh --platform ios --verify-only
+          tar -czf "$RUNNER_TEMP/linux-ios-prefixes.tar.gz" -C .build/dependencies \
+            apple-gpu-vulkan-experiment/ios-device-arm64 ios-device-arm64/network
+          echo 'Built and verified iOS dependency prefixes. Device graphics, kernel, boot-base and application validation remain required.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save verified prefixes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Linux-ios-dependency-prefixes
+          path: ${{ runner.temp }}/linux-ios-prefixes.tar.gz
+          if-no-files-found: error
+          retention-days: 7

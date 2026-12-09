@@ -104,6 +104,11 @@ Additional build-only archives use
 [`llvm/archives.tsv`](llvm/archives.tsv). `--resolve-ref` and
 `--materialize-tag` discover and pin a release tag's immutable identity.
 
+[`apple-build-tools/archives.tsv`](apple-build-tools/archives.tsv) pins the
+CPython 3.15 Apple ARM64 wheels used by the hosted iOS prefix producer. They
+are installed offline into the optional GPU tools environment and never ship
+with a product; [Linux gaming tooling](../tools/gaming/README.md) owns that lane.
+
 ## No build-host paths
 
 A binary that ships must hold no path of the machine or prefix that built it.

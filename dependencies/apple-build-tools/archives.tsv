@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Build-only Python wheels for CPython 3.15 on Apple ARM64; never shipped.
+name	url	sha256
+meson-1.12.1-py3-none-any.whl	https://files.pythonhosted.org/packages/57/99/36cd25f9598eef70db97577440a70a360af505f6f01c2338a18d1556079c/meson-1.12.1-py3-none-any.whl	930bc7542cbd9f57009e182fd014eba48cf1a0180a7b9006d2d32d8f168d8b02
+mako-1.4.3-py3-none-any.whl	https://files.pythonhosted.org/packages/6d/a0/053d6af3e8f871e0073b4a36732d9e65be77a72e5434c31b94f6af78a6bb/mako-1.4.3-py3-none-any.whl	723296007c870bfd6b3f0c3230dba7198096e5269297ebf5e4eff9e7ffa39d4f
+pyyaml-6.0.4-cp315-cp315-macosx_11_0_arm64.whl	https://files.pythonhosted.org/packages/af/6c/2ffdab56d7afeb039d957479a305516ddbaa08d0162d1e9165fb928e3aeb/pyyaml-6.0.4-cp315-cp315-macosx_11_0_arm64.whl	070c22b6f490d6cc30912be9fb9ab1af9c752769b39b53616f6510c3f038ee6a
+packaging-26.4-py3-none-any.whl	https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl	81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2
+markupsafe-3.0.4-cp315-cp315-macosx_11_0_arm64.whl	https://files.pythonhosted.org/packages/96/24/3ec292b44064c16229e064d770b2625bd8ea941aa61f44905a9fa44942c0/markupsafe-3.0.4-cp315-cp315-macosx_11_0_arm64.whl	ae9dcb8fbe244cb82f8a6458b455b927a03685e383d9bacf1ea5ce180b96dc97
