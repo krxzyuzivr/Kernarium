@@ -104,3 +104,9 @@ preparer. The hosted image and Homebrew provide build executables; production
 libraries still come only from the verified private prefixes. The archive
 preserves framework symlinks and file modes. It supplies build inputs without
 certifying rendering on the physical iPad.
+
+The [kernel candidate workflow](../../.github/workflows/linux-kernel-candidate.yml)
+is a standalone producer on Apple ARM64. It builds the verified BTF tools,
+materializes the pinned Linux replay on a temporary case-sensitive volume and
+builds, publishes and verifies a Linux ARM64 kernel candidate. The application
+consumer remains separate and continues to require accepted artifacts.

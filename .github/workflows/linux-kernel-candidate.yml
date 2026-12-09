@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Linux ARM64 kernel candidate
+
+on:
+  push:
+    branches: [linux-gaming]
+    paths:
+      - .github/workflows/linux-kernel-candidate.yml
+      - kernel/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel-producer:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Configure replay identity from the source commit
+        run: |
+          git config --local user.name "$(git log -1 --format=%an)"
+          git config --local user.email "$(git log -1 --format=%ae)"
+
+      - name: Prepare kernel build executables
+        run: |
+          brew install autoconf automake bison flex gettext libtool gperf groff make pkgconf llvm@22 lld@22
+          for formula in bison flex gettext libtool llvm@22 lld@22; do
+            echo "$(brew --prefix "$formula")/bin" >> "$GITHUB_PATH"
+          done
+
+      - name: Prepare and build verified BTF host tools
+        run: |
+          dependencies/prepare.sh --product kernel-host-tools
+          dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
+          dependencies/build-kernel-host-tools.sh --jobs 2
+          dependencies/build-kernel-host-tools.sh --verify-only
+
+      # Only a fresh file-backed volume on this ephemeral runner is created.
+      # The kernel replay never resides on the default case-insensitive volume.
+      - name: Create a case-sensitive kernel workspace
+        run: |
+          hdiutil create -size 32g -type SPARSE -fs APFSX \
+            -volname LinuxKernelBuild "$RUNNER_TEMP/linux-kernel.sparseimage"
+          mkdir "$RUNNER_TEMP/linux-kernel-volume"
+          hdiutil attach "$RUNNER_TEMP/linux-kernel.sparseimage" -nobrowse \
+            -mountpoint "$RUNNER_TEMP/linux-kernel-volume"
+          printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$RUNNER_TEMP/linux-kernel-volume" \
+            > kernel/mainline-6.18/source-location.conf
+
+      - name: Materialize and verify the pinned Linux replay
+        run: |
+          kernel/mainline-6.18/scripts/prepare-source.sh
+          kernel/mainline-6.18/scripts/prepare-source.sh --verify
+
+      - name: Compile the standalone Linux ARM64 kernel
+        run: |
+          export UML_KERNEL_CC="$(brew --prefix llvm@22)/bin/clang"
+          export UML_KERNEL_HOST_CC="$UML_KERNEL_CC"
+          export UML_KERNEL_LD="$(brew --prefix lld@22)/bin/ld.lld"
+          kernel/mainline-6.18/build/build-kernel.sh \
+            --build "$RUNNER_TEMP/linux-kernel-volume/build" \
+            --product linux --slice arm64 --jobs 2
+
+      - name: Publish and verify the candidate bundle
+        run: |
+          python3 -B kernel/mainline-6.18/build/publish-artifact.py \
+            --source "$RUNNER_TEMP/linux-kernel-volume/linux" \
+            --build "$RUNNER_TEMP/linux-kernel-volume/build" \
+            --product linux --slice arm64 \
+            --output-root "$PWD/.build/kernel/candidates" \
+            --release-id "cloud-$GITHUB_RUN_NUMBER" \
+            --objcopy "$(brew --prefix llvm@22)/bin/llvm-objcopy"
+          python3 -B kernel/common/artifacts/verify-kernel-artifact.py \
+            --artifact "$PWD/.build/kernel/candidates/mainline-6.18-arm64-4k-cloud-$GITHUB_RUN_NUMBER" \
+            --common-root kernel/common \
+            --kernel-metadata kernel/mainline-6.18/patches/metadata.env \
+            --abi-metadata kernel/common/abi/identity.env
+          tar -czf "$RUNNER_TEMP/linux-kernel-candidate.tar.gz" -C .build/kernel candidates
+          echo 'Built a verified Linux kernel candidate. No accepted descriptor was changed; boot and runtime validation remain required.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save the candidate bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Linux-arm64-kernel-candidate
+          path: ${{ runner.temp }}/linux-kernel-candidate.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Detach the temporary kernel volume
+        if: always()
+        run: |
+          if mount | grep -F " on $RUNNER_TEMP/linux-kernel-volume (" >/dev/null; then
+            hdiutil detach "$RUNNER_TEMP/linux-kernel-volume"
+          fi
