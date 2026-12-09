@@ -15,8 +15,8 @@
 # Simulator has no hardware video encoder, so HostVideoEncoderTests skip.
 #
 # The slices must be packaged first (README: Simulator): the preset
-# kernarium-ios-simulator and its Android runtime preset, then
-# package-ios-frameworks.sh --sdk simulator. The destination is a concrete
+# kernarium-ios-simulator, then package-ios-frameworks.sh --sdk simulator
+# --runtimes linux. The destination is a concrete
 # Simulator, which builds the Simulator's one architecture, arm64.
 set -eu
 

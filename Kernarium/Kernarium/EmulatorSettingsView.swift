@@ -14,20 +14,12 @@ struct EmulatorSettingsView: View {
     private let maximumVCPUCount: Int
     private let defaults: UserDefaults
     private let rootfsFilenames: [String]
-    private let documentsDirectory: URL
 
     /// The most guest RAM the memory limit leaves at the chosen vCPU count.
     private var maximumGuestMemoryMiB: Int {
         configuration.maximumGuestMemoryMiB(
             vCPUCount: configuration.vCPUCount
         )
-    }
-
-    private var androidBundleSelected: Bool {
-        RootfsImage.selection(
-            named: configuration.rootfsFilename,
-            in: documentsDirectory
-        )?.flavor == .android
     }
 
     init(
@@ -44,7 +36,6 @@ struct EmulatorSettingsView: View {
             physicalProcessorCount: physicalProcessorCount
         )
         self.defaults = defaults
-        self.documentsDirectory = documentsDirectory
         let availableRootfsFilenames = RootfsImage.availableFilenames(
             in: documentsDirectory
         )
@@ -179,28 +170,8 @@ struct EmulatorSettingsView: View {
                     }
                     .accessibilityIdentifier("rootfsPicker")
 
-                    if androidBundleSelected {
-                        Stepper(
-                            "Android disk: \(configuration.androidDiskSizeGiB) GiB",
-                            value: $configuration.androidDiskSizeGiB,
-                            in: EmulatorConfiguration.androidDiskSizeRangeGiB
-                        )
-                        .accessibilityIdentifier("androidDiskSizeStepper")
-
-                        Picker(
-                            "Android boot",
-                            selection: $configuration.androidBootMode
-                        ) {
-                            ForEach(AndroidBootMode.allCases) { mode in
-                                Text(mode.title).tag(mode)
-                            }
-                        }
-                        .accessibilityIdentifier("androidBootModePicker")
-                    }
-
                     Text(
-                        "EROFS images and .\(GuestBundle.pathExtension) " +
-                        "guest bundles are loaded from Documents."
+                        "Linux EROFS and ext4 images are loaded from Documents."
                     )
                 }
 

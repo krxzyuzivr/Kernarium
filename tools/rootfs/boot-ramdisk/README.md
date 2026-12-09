@@ -33,12 +33,22 @@ on success and `UML_BOOT_ERROR:<reason>` on any failure, which stops the guest.
 `/boot.env` holds `KEY=VALUE` lines (`UML_BOOT_ROOT`, `UML_BOOT_ROOT_TYPE`,
 `UML_BOOT_UPPER`, `UML_BOOT_UPPER_DEVICE`, `UML_BOOT_GROW`, `UML_BOOT_ENTRY`);
 an unknown key is an error and `init` owns the values and defaults. The root is
-mounted one of three ways: `tmpfs` (the default) puts a throwaway tmpfs
+mounted one of four ways: `tmpfs` (the default) puts a throwaway tmpfs
 overlay above the read-only image, which Kernarium uses for every Linux
 desktop; `ext4` is the same overlay on a device `/init` formats afresh, so its
-previous contents are lost; `none` makes the image itself the read-write root,
+previous contents are lost; `persistent-ext4` reuses an existing ext4 device
+after a successful filesystem check, retaining the overlay and container state
+between runs, and never formats or replaces an unrecognized or damaged
+filesystem; `none` makes the image itself the read-write root,
 as a starter disk or a one-image machine uses it.
 [`../starter/boot.env`](../starter/boot.env) selects `none` for starter disks.
+
+Persistent overlays require a separately prepared ext4 device and the same
+read-only base image between boots. A host must keep the device exclusively
+attached to one running guest and must not reuse the writable layer with an
+unrelated root image. Existing launchers retain their own overlay policy;
+selecting `persistent-ext4` in `/boot.env` alone does not prepare a disk or
+make an application's temporary storage persistent.
 
 A payload replaces a file the image carries at the same path. A payload
 directory must not pass through a symlink in the image: images with a merged
@@ -99,8 +109,8 @@ tools/rootfs/boot-ramdisk/verify_base.py --descriptor accepted-aarch64.env \
 ```
 
 Publish a new release under a new name; never replace an accepted one. The
-unit test `boot-initramfs-archive`, the tooling tests `rootfs-boot-base-contract`
-and `rootfs-initramfs-host-tool` and the integration test
+unit test `boot-initramfs-archive`, the tooling tests `rootfs-boot-base-contract`,
+`rootfs-persistent-overlay` and `rootfs-initramfs-host-tool` and the integration test
 `guest-boot-initramfs` cover this contract;
 [docs/testing.md](../../../docs/testing.md) runs the integration runner on the
 x86_64 slice.

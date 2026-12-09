@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Linux iOS build
+
+on:
+  push:
+    branches: [linux-gaming]
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: New app build number
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  unsigned-device-app:
+    name: Build from accepted prepared inputs
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      # A fresh hosted runner has no accepted kernel/boot base or verified
+      # prefixes. The build consumer reports those missing inputs and fails;
+      # it must never substitute Android artifacts or bypass acceptance.
+      - name: Build unsigned Linux device app
+        env:
+          APP_BUILD_NUMBER: ${{ inputs.build_number }}
+        run: |
+          APP_BUILD_NUMBER="${APP_BUILD_NUMBER:-$((GITHUB_RUN_NUMBER + 1))}"
+          python3 -B tools/gaming/build_ios.py \
+            --spm-cache .build/SourcePackages \
+            --output .build/linux-ios-candidate \
+            --build-number "$APP_BUILD_NUMBER"
+
+      - name: Save unsigned app after successful verification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Kernarium-unsigned
+          path: .build/linux-ios-candidate/Kernarium-unsigned.zip
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: State build boundary
+        if: always()
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          The consumer requires accepted Linux kernel/boot-base artifacts,
+          verified dependency prefixes and the pinned Swift package cache.
+          A fresh hosted runner does not contain these inputs.
+          Success means an unsigned app built and passed bundle checks.
+          Device installation, persistent storage, GPU and game validation remain required.
+          EOF

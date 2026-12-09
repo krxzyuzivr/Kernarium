@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Linux gaming prerequisites
+
+on:
+  push:
+    branches: [linux-gaming]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tooling-fixtures:
+    name: Test Linux packaging and storage contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test diagnostics and Linux app inventory
+        run: python3 -B -m unittest discover -s tests/tooling/gaming -p 'test_*.py' -v
+
+      - name: Test runtime packaging selection
+        run: python3 -B tests/tooling/kernarium/test_package_runtime_selection.py
+
+      - name: Test Linux launcher selection
+        run: python3 -B tests/tooling/kernarium/test_run_ios_mac_linux.py
+
+      - name: Test persistent overlay failure handling
+        run: python3 -B tests/tooling/rootfs/test_persistent_overlay.py --init tools/rootfs/boot-ramdisk/init --shell /bin/sh
+
+      - name: Test boot-base contract
+        run: python3 -B tests/tooling/rootfs/test_boot_base.py --boot-ramdisk tools/rootfs/boot-ramdisk
+
+      - name: Test runtime dependency selection
+        run: python3 -B tests/tooling/kernarium/test_linux_runtime_dependencies.py --cmake "$(command -v cmake)" --make-program "$(command -v ninja)"
+
+  apple-builder:
+    name: Check Apple toolchain and diagnostic tools
+    runs-on: xcode-27
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test diagnostics
+        run: python3 -B -m unittest discover -s tests/tooling/gaming -p 'test_*.py' -v
+
+      - name: Check Apple ARM64 build tools
+        run: python3 -B tools/gaming/check_apple_builder.py
+
+      - name: State remaining prerequisites
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          Diagnostic tests and tool versions were checked. No app or Linux image was built.
+
+          A device build still requires the verified private dependency prefixes,
+          accepted Linux kernel and boot-base artifacts, an installation/signing
+          path, and validation of the Linux-only app. Hardware Vulkan, FEX, Heroic,
+          persistent storage, and Rocket League require tests on the iPad.
+          EOF

@@ -10,27 +10,21 @@
 # device slice runs natively on an Apple silicon Mac, where the host GPU is used
 # directly; the physical-device lanes are in docs/testing.md.
 #
-# --aquarium builds and packages the automation runtimes instead of the release
-# ones and boots the WebGL Aquarium probe as a host payload
+# --aquarium builds and packages the automation Linux runtime instead of the
+# release one and boots the WebGL Aquarium probe as a host payload
 # (Kernarium/README.md).
 set -eu
 
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 ROOTFS=
-# The device runtime preset embeds the accepted mainline kernel; stage the
-# artifact it names.
-# shellcheck disable=SC1091
-. "$ROOT_DIR/kernel/mainline-6.18/artifacts/accepted-4k.env"
-ARTIFACT=${UML_MAINLINE_618_KERNEL_ARTIFACT_DIR:-"$ROOT_DIR/.build/kernel/artifacts/$UML_KERNEL_ARTIFACT_DIRECTORY_NAME"}
+ARTIFACT=${UML_MAINLINE_618_KERNEL_ARTIFACT_DIR:-}
 BUNDLE_ID=com.imxieyi.Kernarium
 DERIVED_DATA="$ROOT_DIR/.build/kernarium-xcode-derived"
 INITRAMFS_TOOL="$ROOT_DIR/.build/presets/macos-integration/bin/uml-initramfs"
 DESTINATION='platform=macOS,variant=Designed for iPad'
 AQUARIUM=0
-GUEST_BUNDLE=
 JOBS=4
 SKIP_BUILD=0
-ANDROID_AUTOMATION=0
 ONLY_TESTING=KernariumTests
 TEST_ENVIRONMENT=
 
@@ -50,19 +44,14 @@ usage()
 		"                 Documents under its own name and select" \
 		"                 (default: the accepted KDE desktop image that" \
 		"                 Kernarium selects when its settings name none)" \
-		"  --guest-bundle NAME  Assemble NAME.kern from the accepted" \
-		"                 Android release and select it; its writable disk" \
-		"                 is kept across runs" \
 		"  --artifact PATH  Accepted kernel artifact directory" \
 		"  --jobs NUMBER  Parallel build jobs (default: 4)" \
 		"  --no-build     Stage and launch the installed app as it stands" \
-		"  --android-automation  Build and package the automation Android" \
-		"                 runtime, whose launch may turn ADB authorization off" \
 		"  --only-testing TEST  Run TEST instead of all of KernariumTests; the" \
 		"                 launched application hosts it (default:" \
 		"                 KernariumTests)" \
 		"  --test-env NAME=VALUE  Give the application NAME=VALUE; repeatable" \
-		"  --aquarium     Build the automation runtimes and launch Chromium" \
+		"  --aquarium     Build the automation Linux runtime and launch Chromium" \
 		"                 WebGL Aquarium verification" \
 		"  --initramfs-tool PATH  uml-initramfs, which writes the Aquarium" \
 		"                 payload (default: the macos-integration build)" \
@@ -81,10 +70,8 @@ while [ "$#" -gt 0 ]; do
 		ARTIFACT=$2
 		shift 2
 		;;
-	--guest-bundle)
-		[ "$#" -ge 2 ] || fail "--guest-bundle requires a name"
-		GUEST_BUNDLE=$2
-		shift 2
+	--guest-bundle|--android-automation)
+		fail "$1 is for Android; use Andarium instead of the Linux-only Kernarium launcher"
 		;;
 	--jobs)
 		[ "$#" -ge 2 ] || fail "--jobs requires a number"
@@ -97,10 +84,6 @@ while [ "$#" -gt 0 ]; do
 		;;
 	--aquarium)
 		AQUARIUM=1
-		shift
-		;;
-	--android-automation)
-		ANDROID_AUTOMATION=1
 		shift
 		;;
 	--only-testing)
@@ -130,6 +113,14 @@ $2"
 	*) fail "unknown option: $1" ;;
 	esac
 done
+
+if [ -z "$ARTIFACT" ]; then
+	# The device runtime preset embeds the accepted mainline kernel; stage
+	# the artifact it names only after handling help and rejected options.
+	# shellcheck disable=SC1091
+	. "$ROOT_DIR/kernel/mainline-6.18/artifacts/accepted-4k.env"
+	ARTIFACT="$ROOT_DIR/.build/kernel/artifacts/$UML_KERNEL_ARTIFACT_DIRECTORY_NAME"
+fi
 
 if [ -z "$ROOTFS" ]; then
 	# Kernarium's default image (RootfsImage.defaultFilename) is the accepted
@@ -165,22 +156,12 @@ else
 	PRESET=kernarium-ios-device
 	PACKAGE_OPTION=
 fi
-ANDROID_PRESET=
-if [ "$ANDROID_AUTOMATION" -eq 1 ]; then
-	ANDROID_PRESET=kernarium-ios-device-android-automation
-	PACKAGE_OPTION="$PACKAGE_OPTION --android-automation"
-fi
-
 CDPATH= cd -- "$ROOT_DIR"
 if [ "$SKIP_BUILD" -eq 0 ]; then
 	cmake --preset "$PRESET" \
 		-DUML_MAINLINE_618_KERNEL_ARTIFACT_DIR="$ARTIFACT"
 	cmake --build --preset "$PRESET" --parallel "$JOBS"
-	if [ -n "$ANDROID_PRESET" ]; then
-		cmake --preset "$ANDROID_PRESET"
-		cmake --build --preset "$ANDROID_PRESET" --parallel "$JOBS"
-	fi
-	"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" $PACKAGE_OPTION
+	"$ROOT_DIR/Kernarium/scripts/package-ios-frameworks.sh" --runtimes linux $PACKAGE_OPTION
 	xcodebuild \
 		-project "$ROOT_DIR/Kernarium/Kernarium.xcodeproj" \
 		-scheme Kernarium \
@@ -259,28 +240,12 @@ cp "$ROOTFS" "$DATA_CONTAINER/Documents/$ROOTFS_FILENAME"
 case "$ROOTFS_FILENAME" in
 *.ext4) chmod 0444 "$DATA_CONTAINER/Documents/$ROOTFS_FILENAME" ;;
 esac
-LAUNCH_ROOTFS=$ROOTFS_FILENAME
 printf '%s\n' "copied rootfs to $DATA_CONTAINER/Documents/$ROOTFS_FILENAME"
-if [ -n "$GUEST_BUNDLE" ]; then
-	case "$GUEST_BUNDLE" in
-	*/*|"") fail "--guest-bundle takes a plain name, not a path" ;;
-	esac
-	BUNDLE_PATH="$DATA_CONTAINER/Documents/${GUEST_BUNDLE%.kern}.kern"
-	# Assembling again would discard the writable disk the guest has been
-	# accumulating, so an existing bundle is reused as it stands.
-	if [ -d "$BUNDLE_PATH" ]; then
-		printf '%s\n' "reusing existing guest bundle $BUNDLE_PATH"
-	else
-		python3 -B "$ROOT_DIR/Kernarium/scripts/make-guest-bundle.py" \
-			--output "$BUNDLE_PATH"
-	fi
-	LAUNCH_ROOTFS=${GUEST_BUNDLE%.kern}.kern
-fi
 
 # xcodebuild has no option for the test host's environment. It passes each of
 # its own TEST_RUNNER_-prefixed variables to the test host with the prefix
 # removed, so these are exported to xcodebuild rather than given as arguments.
-set -- "TEST_RUNNER_KERNARIUM_ROOTFS=$LAUNCH_ROOTFS"
+set -- "TEST_RUNNER_KERNARIUM_ROOTFS=$ROOTFS_FILENAME"
 # A value may contain a space, so the list is split on newlines alone.
 OLD_IFS=$IFS
 IFS='

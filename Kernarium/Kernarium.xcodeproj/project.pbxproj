@@ -10,7 +10,6 @@
 		A10000000000000000000005 /* MesaEGL.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* MesaEGL.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A10000000000000000000006 /* MesaGallium.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* MesaGallium.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A10000000000000000000007 /* KRuntime_6_18_4K.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* KRuntime_6_18_4K.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
-		A10000000000000000000008 /* KRuntime_Android_6_18_4K.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* KRuntime_Android_6_18_4K.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A1000000000000000000000E /* HostBattery.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001A /* HostBattery.xcframework */; };
 		A1000000000000000000000F /* HostVideoEncoder.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1000000000000000000001B /* HostVideoEncoder.xcframework */; };
 		B20000000000000000000001 /* GhosttyTerminal in Frameworks */ = {isa = PBXBuildFile; productRef = B20000000000000000000003 /* GhosttyTerminal */; };
@@ -43,7 +42,6 @@
 			dstSubfolderSpec = 10;
 			files = (
 				A10000000000000000000007 /* KRuntime_6_18_4K.xcframework in Embed Frameworks */,
-				A10000000000000000000008 /* KRuntime_Android_6_18_4K.xcframework in Embed Frameworks */,
 				A10000000000000000000005 /* MesaEGL.xcframework in Embed Frameworks */,
 				A10000000000000000000006 /* MesaGallium.xcframework in Embed Frameworks */,
 			);
@@ -59,7 +57,6 @@
 		A10000000000000000000012 /* MesaEGL.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MesaEGL.xcframework; path = "../.build/kernarium-xcframeworks/MesaEGL.xcframework"; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000013 /* MesaGallium.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = MesaGallium.xcframework; path = "../.build/kernarium-xcframeworks/MesaGallium.xcframework"; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000014 /* KRuntime_6_18_4K.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KRuntime_6_18_4K.xcframework; path = "../.build/kernarium-xcframeworks/KRuntime_6_18_4K.xcframework"; sourceTree = SOURCE_ROOT; };
-		A10000000000000000000015 /* KRuntime_Android_6_18_4K.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KRuntime_Android_6_18_4K.xcframework; path = "../.build/kernarium-xcframeworks/KRuntime_Android_6_18_4K.xcframework"; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000019 /* KosmicKrisp.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = KosmicKrisp.xcframework; path = "../.build/kernarium-xcframeworks/KosmicKrisp.xcframework"; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000001A /* HostBattery.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = HostBattery.xcframework; path = "../.build/kernarium-xcframeworks/HostBattery.xcframework"; sourceTree = SOURCE_ROOT; };
 		A1000000000000000000001B /* HostVideoEncoder.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = HostVideoEncoder.xcframework; path = "../.build/kernarium-xcframeworks/HostVideoEncoder.xcframework"; sourceTree = SOURCE_ROOT; };
@@ -161,7 +158,6 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000014 /* KRuntime_6_18_4K.xcframework */,
-				A10000000000000000000015 /* KRuntime_Android_6_18_4K.xcframework */,
 				A10000000000000000000012 /* MesaEGL.xcframework */,
 				A10000000000000000000013 /* MesaGallium.xcframework */,
 				A10000000000000000000019 /* KosmicKrisp.xcframework */,

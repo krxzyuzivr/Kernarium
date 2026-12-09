@@ -120,7 +120,6 @@ target_include_directories(KernariumRuntime
         ${PROJECT_SOURCE_DIR}/darwin/device/network/slirp)
 target_link_libraries(KernariumRuntime PRIVATE
     UML::Emulator
-    UML::AndroidBoot
     UML::BootInitramfs
     UML::GuestPageConfiguration
     UML::AudioDevice
@@ -137,10 +136,12 @@ target_link_libraries(KernariumRuntime PRIVATE
     "-framework Metal"
     "-framework MetalKit"
     "-framework UIKit")
-# Only an Android guest has cameras (KernariumCamera.hpp). The source library
-# carries the device library with it.
+# Android boot preparation and cameras belong only to an Android guest. The
+# camera source library carries the device library with it.
 if(KERNARIUM_RUNTIME_ANDROID_GUEST)
-    target_link_libraries(KernariumRuntime PRIVATE UML::CameraSource)
+    target_link_libraries(KernariumRuntime PRIVATE
+        UML::AndroidBoot
+        UML::CameraSource)
 endif()
 target_compile_definitions(KernariumRuntime PRIVATE
     KERNARIUM_RUNTIME_ANDROID_GUEST=${KERNARIUM_RUNTIME_ANDROID_GUEST}

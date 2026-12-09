@@ -1690,6 +1690,13 @@ struct KernariumTests {
             #expect(RootfsImage.validatedFilename(unusable) == nil)
         }
         #expect(RootfsImage.validatedFilename("my-disk_2.ext4") == "my-disk_2.ext4")
+        #expect(RootfsImage.validatedFilename("android.kern") == nil)
+        #expect(
+            RootfsImage.selectedFilename(
+                configuredFilename: "rootfs.erofs",
+                environment: [RootfsImage.environmentKey: "android.kern"]
+            ) == nil
+        )
     }
 
     @Test
@@ -1733,6 +1740,23 @@ struct KernariumTests {
         try manager.createDirectory(
             at: directory.appendingPathComponent("directory.erofs"),
             withIntermediateDirectories: false
+        )
+        let androidBundle = directory.appendingPathComponent("android.kern")
+        for filename in [
+            GuestBundle.Android.commandLine,
+            GuestBundle.Android.systemDisk,
+            GuestBundle.Android.layout,
+        ] {
+            let file = androidBundle.appendingPathComponent(filename)
+            try manager.createDirectory(
+                at: file.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try Data().write(to: file)
+        }
+        #expect(GuestBundle.load(at: androidBundle) != nil)
+        #expect(
+            RootfsImage.selection(named: "android.kern", in: directory) == nil
         )
 
         #expect(

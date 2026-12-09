@@ -1,6 +1,6 @@
 # Kernarium
 
-Kernarium is the iOS application that runs one Linux or Android guest on the
+Kernarium is the iOS application that runs one Linux guest on the
 Darwin runtime. It targets the iOS device, whose slice also runs on an Apple
 silicon Mac in Designed for iPad mode (macOS 27.0 and later:
 `LSMinimumSystemVersion`), and the iOS Simulator, where the guest
@@ -30,17 +30,23 @@ into this application and into Andarium.
 
 ## Runtimes and runs
 
-Kernarium uses `6.18`-series runtime frameworks for Linux
-(`KRuntime_6_18_4K`) and Android (`KRuntime_Android_6_18_4K`), both with 4 KiB
-guest pages. Their names stay stable across patch releases and kernel commits,
-and each carries its kernel ELF in signed Mach-O `__TEXT` (see the
+Kernarium embeds the Linux `6.18`-series runtime (`KRuntime_6_18_4K`), with
+4 KiB guest pages. The framework's name stays stable across patch releases
+and kernel commits, and it carries its kernel ELF in signed Mach-O `__TEXT` (see the
 [architecture](../docs/architecture.md#memory-and-executable-code)). The
-application embeds every framework, links none at launch, and loads exactly
-one for the process lifetime. Packaging includes each runtime's dSYM in its
+application links no runtime at launch and loads the Linux runtime for the
+process lifetime. Package it with `Kernarium/scripts/package-ios-frameworks.sh --runtimes linux`;
+this selection needs no Android runtime tree or Android AOT. The shared
+packager retains the Android selection for Andarium. Packaging includes the runtime's dSYM in its
 XCFramework and then strips the framework binary with `strip -S`, which drops
 the linker's debug map (it names the build host's directories) and keeps the
 UUID the dSYM matches. The dSYM alone also names the kernel's functions, at
 their place in `__TEXT,__uml_elf` (`scripts/kernel-dsym-symbols.py`).
+
+The application carries `Kernarium/PrivacyInfo.xcprivacy` for its local
+settings, application-file metadata, elapsed-time measurements and
+storage-space decisions. The unsigned build consumer and bundle validation
+are owned by [Linux gaming tooling](../tools/gaming/README.md).
 
 Kernarium makes one run per launch. A guest that restarts itself is booted
 again inside that run, in the same process, and the run returns only when the
@@ -117,25 +123,13 @@ A Linux guest boots an image file in the application's Documents directory:
 the one the settings name, or, while they name none, the accepted KDE desktop
 image `kde-20260929-r2.erofs`
 ([`tools/rootfs/desktop`](../tools/rootfs/desktop/README.md)). A name the
-settings already store is kept, and every image in Documents stays selectable.
-An Android guest is a `.kern` bundle directory in Documents; the
-[Android README](../android/lineage-24/README.md#apple-consumers-and-guest-bundles)
-owns its layout. A bundle holds the release's read-only system disk and the
-guest's persistent data disk (`guest/data.img`), which the runtime creates at
-the first launch and every later launch reopens, so rebuilding the application
-or a runtime framework must not erase it and a bundle is never recreated merely
-to relaunch it. When copying a bundle to a device, target the complete
-`Documents/<name>.kern` destination; never copy into or replace the Documents
-directory itself, which can flatten the bundle or destroy other guests.
+settings already store is kept when it names a Linux image. The picker accepts
+EROFS and ext4 images; Android `.kern` bundles are not offered or bootable by
+this application. [Andarium](../Andarium/README.md) owns Android guests and
+their persistent storage.
 
 Launch does not compare kernel, runtime, or rootfs release identities; missing
-or malformed inputs fail at their ordinary file or image boundary. The
-application chooses the Android data disk's capacity and passes it with the
-boot request; the runtime creates the disk or grows it to that capacity, keeps
-a disk that is already larger, and attaches exactly the system disk and the
-data disk (the
-[static disk contract](../android/lineage-24/README.md#static-disk-and-boot-contract)
-owns the layout). Compressed delivery is an application concern.
+or malformed inputs fail at their ordinary file or image boundary.
 
 ## Guest boot
 

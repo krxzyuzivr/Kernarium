@@ -267,10 +267,11 @@ cmake --preset ios-simulator && cmake --build --preset ios-simulator
 scripts/build-xcframework.sh
 ```
 
-Kernarium has runtime presets for Linux and Android on the iOS device
+The shared runtime has presets for Linux and Android on the iOS device
 (`kernarium-ios-device*`) and the iOS Simulator (`kernarium-ios-simulator*`).
 `Kernarium/scripts/package-ios-frameworks.sh` packages the selected runtime and
-graphics slices for Xcode (`--sdk device|simulator`). No Simulator product is
+graphics slices for Xcode (`--sdk device|simulator`): Kernarium selects
+`--runtimes linux`, and Andarium selects `--runtimes android`. No Simulator product is
 built for x86_64, so a generic Simulator destination needs
 `EXCLUDED_ARCHS=x86_64` on the `xcodebuild` command line. KosmicKrisp has a
 device slice only; the app targets embed it with
@@ -286,8 +287,9 @@ Kernarium's bundles and scripts are in
 [`../Kernarium/README.md`](../Kernarium/README.md); its launch defaults are
 `EmulatorConfiguration.swift`'s.
 
-`Kernarium/scripts/run-ios-mac.sh` and `Kernarium/scripts/make-guest-bundle.py`
-launch and assemble a bundle on an Apple silicon Mac (`--help`). Xcode's local
+`Kernarium/scripts/run-ios-mac.sh` launches a Linux image on an Apple silicon
+Mac (`--help`). Android bundle assembly remains in
+`Kernarium/scripts/make-guest-bundle.py` for Andarium. Xcode's local
 install service, driven by `xcodebuild test`, is the only command-line launcher
 for this mode, and it passes each `TEST_RUNNER_`-prefixed variable to the app
 without the prefix. An iOS application reads nothing outside its container, so

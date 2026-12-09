@@ -66,7 +66,9 @@
 #include "input/virtio/registration_summary.hpp"
 #include "input/virtio/in_process_service.hpp"
 #include "input/virtio/touchscreen.hpp"
+#if KERNARIUM_RUNTIME_ANDROID_GUEST
 #include "block/android_boot.hpp"
+#endif
 #include "block/boot_initramfs.hpp"
 #include "block/ubd_path.hpp"
 #include "gpu_budget_plan.hpp"

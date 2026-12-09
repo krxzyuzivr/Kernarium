@@ -442,17 +442,15 @@ enum RootfsImage {
         guard !filename.isEmpty,
               (filename as NSString).lastPathComponent == filename,
               namesOnKernelCommandLine(filename),
-              pathExtension == "erofs" || pathExtension == "ext4" ||
-                  pathExtension == GuestBundle.pathExtension
+              pathExtension == "erofs" || pathExtension == "ext4"
         else {
             return nil
         }
         return filename
     }
 
-    /// Resolves a stored name to what it actually is on disk. A bundle name is
-    /// only accepted when its payload is complete, so the picker and the
-    /// launcher agree on what can be booted.
+    /// Resolves a Linux image in Documents. Android bundles belong to Andarium
+    /// and cannot select a runtime in this application.
     static func selection(
         named filename: String,
         in directory: URL = documentsDirectory,
@@ -460,11 +458,6 @@ enum RootfsImage {
     ) -> GuestSelection? {
         guard let validated = validatedFilename(filename) else { return nil }
         let url = directory.appendingPathComponent(validated)
-        if (validated as NSString).pathExtension.lowercased() ==
-            GuestBundle.pathExtension {
-            return GuestBundle.load(at: url, fileManager: fileManager)
-                .map(GuestSelection.bundle)
-        }
         guard fileManager.fileExists(atPath: url.path) else { return nil }
         return .image(url, flavor: .linux)
     }
@@ -498,10 +491,7 @@ enum RootfsImage {
             }
             return filename
         }
-        let bundles = GuestBundle.availableNames(
-            in: directory, fileManager: fileManager
-        )
-        return (images + bundles).sorted {
+        return images.sorted {
             $0.localizedStandardCompare($1) == .orderedAscending
         }
     }

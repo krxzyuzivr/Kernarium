@@ -65,6 +65,14 @@ uml_add_tooling_test(
     LABELS rootfs;boot;audit
     TIMEOUT 60)
 
+uml_add_tooling_test(
+    NAME rootfs-persistent-overlay
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/rootfs/test_persistent_overlay.py
+        --init ${PROJECT_SOURCE_DIR}/tools/rootfs/boot-ramdisk/init
+    LABELS rootfs;boot
+    TIMEOUT 60)
+
 if(TARGET uml-initramfs)
     uml_add_tooling_test(
         NAME rootfs-initramfs-host-tool

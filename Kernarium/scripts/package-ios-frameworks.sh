@@ -28,10 +28,10 @@
 # at configure): the JIT executor then carries its counters and their reporter,
 # which every other package is checked not to hold.
 #
-# --runtimes android packages the Android runtime alone, for Andarium, whose
-# builds need not build the Linux runtime (--automation, which packages it,
-# conflicts with it). The output directory is shared: Kernarium needs the
-# default full set, so package that again before building Kernarium.
+# --runtimes linux packages only the Linux runtime, without Android build
+# inputs or AOT. --runtimes android packages the Android runtime alone, for
+# Andarium. The default packages both. Each selection replaces the output
+# directory, so use the selection the consuming application embeds.
 #
 # No packaged framework keeps the linker's debug map: it names the object files
 # of the build host (N_OSO stabs, absolute paths of the checkout and the
@@ -78,7 +78,7 @@ ANDROID_AUTOMATION=0
 JIT_MEASUREMENT=0
 RUNTIMES=all
 SDKS=
-USAGE="usage: package-ios-frameworks.sh [--sdk device|simulator]... [--automation] [--android-automation] [--jit-measurement] [--runtimes all|android]"
+USAGE="usage: package-ios-frameworks.sh [--sdk device|simulator]... [--automation] [--android-automation] [--jit-measurement] [--runtimes all|linux|android]"
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 	--sdk)
@@ -105,13 +105,21 @@ while [ "$#" -gt 0 ]; do
 	esac
 	shift
 done
+PACKAGE_LINUX=0
+PACKAGE_ANDROID=0
 case "$RUNTIMES" in
-all) ;;
+all) PACKAGE_LINUX=1; PACKAGE_ANDROID=1 ;;
+linux)
+	PACKAGE_LINUX=1
+	[ "$ANDROID_AUTOMATION" -eq 0 ] ||
+		fail "--android-automation packages the Android runtime; it conflicts with --runtimes linux"
+	;;
 android)
+	PACKAGE_ANDROID=1
 	[ "$AUTOMATION" -eq 0 ] ||
 		fail "--automation packages the Linux runtime; it conflicts with --runtimes android"
 	;;
-*) fail "--runtimes takes all or android: $RUNTIMES" ;;
+*) fail "--runtimes takes all, linux or android: $RUNTIMES" ;;
 esac
 
 find_tool()
@@ -176,14 +184,22 @@ SIMULATOR_RUNTIME_4K="$ROOT_DIR/.build/$SIMULATOR_RUNTIME_TREE/Kernarium/Runtime
 SIMULATOR_RUNTIME_ANDROID="$ROOT_DIR/.build/$SIMULATOR_ANDROID_TREE/Kernarium/Runtime/$RUNTIME_ANDROID_4K.framework"
 SIMULATOR_GPU_PREFIX=${KERNARIUM_SIMULATOR_GPU_PREFIX:-"$ROOT_DIR/.build/dependencies/apple-gpu-vulkan-experiment/ios-simulator-arm64"}
 SIMULATOR_GPU="$SIMULATOR_GPU_PREFIX/Frameworks"
-HOST_BATTERY="$ROOT_DIR/.build/$ANDROID_TREE/darwin/platform/libuml_host_battery.a"
+CAPABILITY_TREE=$ANDROID_TREE
+SIMULATOR_CAPABILITY_TREE=$SIMULATOR_ANDROID_TREE
+if [ "$RUNTIMES" = linux ]; then
+	CAPABILITY_TREE=$RUNTIME_TREE
+	SIMULATOR_CAPABILITY_TREE=$SIMULATOR_RUNTIME_TREE
+fi
+CAPABILITY_RUNTIME_TREE="$ROOT_DIR/.build/$CAPABILITY_TREE"
+SIMULATOR_CAPABILITY_RUNTIME_TREE="$ROOT_DIR/.build/$SIMULATOR_CAPABILITY_TREE"
+HOST_BATTERY="$CAPABILITY_RUNTIME_TREE/darwin/platform/libuml_host_battery.a"
 HOST_BATTERY_HEADER="$ROOT_DIR/darwin/platform/host_battery.hpp"
 ANDROID_RUNTIME_TREE="$ROOT_DIR/.build/$ANDROID_TREE"
-HOST_VIDEO_ENCODER="$ANDROID_RUNTIME_TREE/darwin/platform/libuml_video_encoder.a"
+HOST_VIDEO_ENCODER="$CAPABILITY_RUNTIME_TREE/darwin/platform/libuml_video_encoder.a"
 HOST_VIDEO_ENCODER_HEADERS="$ROOT_DIR/darwin/platform/video_encoder.hpp $ROOT_DIR/darwin/platform/video_decoder.hpp"
-SIMULATOR_HOST_BATTERY="$ROOT_DIR/.build/$SIMULATOR_ANDROID_TREE/darwin/platform/libuml_host_battery.a"
+SIMULATOR_HOST_BATTERY="$SIMULATOR_CAPABILITY_RUNTIME_TREE/darwin/platform/libuml_host_battery.a"
 SIMULATOR_ANDROID_RUNTIME_TREE="$ROOT_DIR/.build/$SIMULATOR_ANDROID_TREE"
-SIMULATOR_HOST_VIDEO_ENCODER="$SIMULATOR_ANDROID_RUNTIME_TREE/darwin/platform/libuml_video_encoder.a"
+SIMULATOR_HOST_VIDEO_ENCODER="$SIMULATOR_CAPABILITY_RUNTIME_TREE/darwin/platform/libuml_video_encoder.a"
 # The ahead-of-time framework of each Android runtime tree.
 AOT_FRAMEWORK=UmlArm64Aot
 DEVICE_AOT="$ANDROID_RUNTIME_TREE/lib/$AOT_FRAMEWORK.framework"
@@ -208,14 +224,20 @@ if has_sdk simulator; then
 fi
 
 if has_sdk device; then
-	[ -d "$DEVICE_RUNTIME_ANDROID" ] ||
+	[ "$PACKAGE_ANDROID" -eq 0 ] || [ -d "$DEVICE_RUNTIME_ANDROID" ] ||
 		fail "missing framework slice: $DEVICE_RUNTIME_ANDROID"
-	[ "$RUNTIMES" = android ] || [ -d "$DEVICE_RUNTIME_4K" ] ||
+	[ "$PACKAGE_LINUX" -eq 0 ] || [ -d "$DEVICE_RUNTIME_4K" ] ||
 		fail "missing framework slice: $DEVICE_RUNTIME_4K"
+	# A Linux-only tree need not have built the battery provider the Android
+	# runtime links; these archives serve the hosted capability tests alone.
+	if [ "$RUNTIMES" = linux ]; then
+		"$CMAKE" --build "$CAPABILITY_RUNTIME_TREE" --target uml_host_battery ||
+			fail "could not build the host battery archive"
+	fi
 	[ -f "$HOST_BATTERY" ] || fail "missing host battery archive: $HOST_BATTERY"
 	# The encoder archive is a static library of the runtime tree; it is built
 	# here when the runtime itself has not linked it yet.
-	"$CMAKE" --build "$ANDROID_RUNTIME_TREE" --target uml_video_encoder ||
+	"$CMAKE" --build "$CAPABILITY_RUNTIME_TREE" --target uml_video_encoder ||
 		fail "could not build the host video encoder archive"
 	[ -f "$HOST_VIDEO_ENCODER" ] || fail "missing host video encoder archive: $HOST_VIDEO_ENCODER"
 	for framework in $GPU_FRAMEWORKS; do
@@ -224,17 +246,21 @@ if has_sdk device; then
 	done
 fi
 if has_sdk simulator; then
-	[ -d "$SIMULATOR_RUNTIME_ANDROID" ] ||
+	[ "$PACKAGE_ANDROID" -eq 0 ] || [ -d "$SIMULATOR_RUNTIME_ANDROID" ] ||
 		fail "missing framework slice: $SIMULATOR_RUNTIME_ANDROID"
-	[ "$RUNTIMES" = android ] || [ -d "$SIMULATOR_RUNTIME_4K" ] ||
+	[ "$PACKAGE_LINUX" -eq 0 ] || [ -d "$SIMULATOR_RUNTIME_4K" ] ||
 		fail "missing framework slice: $SIMULATOR_RUNTIME_4K"
 	for framework in $GL_FRAMEWORKS; do
 		[ -d "$SIMULATOR_GPU/$framework.framework" ] ||
 			fail "missing framework slice: $SIMULATOR_GPU/$framework.framework"
 	done
+	if [ "$RUNTIMES" = linux ]; then
+		"$CMAKE" --build "$SIMULATOR_CAPABILITY_RUNTIME_TREE" --target uml_host_battery ||
+			fail "could not build the host battery archive"
+	fi
 	[ -f "$SIMULATOR_HOST_BATTERY" ] ||
 		fail "missing host battery archive: $SIMULATOR_HOST_BATTERY"
-	"$CMAKE" --build "$SIMULATOR_ANDROID_RUNTIME_TREE" --target uml_video_encoder ||
+	"$CMAKE" --build "$SIMULATOR_CAPABILITY_RUNTIME_TREE" --target uml_video_encoder ||
 		fail "could not build the host video encoder archive"
 	[ -f "$SIMULATOR_HOST_VIDEO_ENCODER" ] ||
 		fail "missing host video encoder archive: $SIMULATOR_HOST_VIDEO_ENCODER"
@@ -248,20 +274,20 @@ links_aot()
 AOT_DEVICE=0
 AOT_SIMULATOR=0
 if has_sdk device; then
-	if links_aot "$DEVICE_RUNTIME_ANDROID/$RUNTIME_ANDROID_4K"; then
+	if [ "$PACKAGE_ANDROID" -eq 1 ] && links_aot "$DEVICE_RUNTIME_ANDROID/$RUNTIME_ANDROID_4K"; then
 		AOT_DEVICE=1
 		[ -d "$DEVICE_AOT" ] || fail "missing framework slice: $DEVICE_AOT"
 	fi
-	if [ "$RUNTIMES" = all ] && links_aot "$DEVICE_RUNTIME_4K/$RUNTIME_4K"; then
+	if [ "$PACKAGE_LINUX" -eq 1 ] && links_aot "$DEVICE_RUNTIME_4K/$RUNTIME_4K"; then
 		fail "$RUNTIME_4K links the ahead-of-time framework, which only the Android runtime may"
 	fi
 fi
 if has_sdk simulator; then
-	if links_aot "$SIMULATOR_RUNTIME_ANDROID/$RUNTIME_ANDROID_4K"; then
+	if [ "$PACKAGE_ANDROID" -eq 1 ] && links_aot "$SIMULATOR_RUNTIME_ANDROID/$RUNTIME_ANDROID_4K"; then
 		AOT_SIMULATOR=1
 		[ -d "$SIMULATOR_AOT" ] || fail "missing framework slice: $SIMULATOR_AOT"
 	fi
-	if [ "$RUNTIMES" = all ] && links_aot "$SIMULATOR_RUNTIME_4K/$RUNTIME_4K"; then
+	if [ "$PACKAGE_LINUX" -eq 1 ] && links_aot "$SIMULATOR_RUNTIME_4K/$RUNTIME_4K"; then
 		fail "$RUNTIME_4K links the ahead-of-time framework, which only the Android runtime may"
 	fi
 fi
@@ -326,18 +352,21 @@ simulator_slice()
 PACKAGED_SLICES=
 has_sdk device && PACKAGED_SLICES="$PACKAGED_SLICES ios-arm64:2"
 has_sdk simulator && PACKAGED_SLICES="$PACKAGED_SLICES ios-arm64-simulator:7"
-RUNTIME_FRAMEWORKS="$RUNTIME_ANDROID_4K"
-if [ "$RUNTIMES" = all ]; then
-	RUNTIME_FRAMEWORKS="$RUNTIME_4K $RUNTIME_ANDROID_4K"
+RUNTIME_FRAMEWORKS=
+if [ "$PACKAGE_LINUX" -eq 1 ]; then
+	RUNTIME_FRAMEWORKS="$RUNTIME_4K"
 	create_xcframework "$RUNTIME_4K" \
 		"$(device_slice "$DEVICE_RUNTIME_4K")" \
 		"$(simulator_slice "$SIMULATOR_RUNTIME_4K")" \
 		"$DEVICE_RUNTIME_4K.dSYM" "$SIMULATOR_RUNTIME_4K.dSYM"
 fi
-create_xcframework "$RUNTIME_ANDROID_4K" \
-	"$(device_slice "$DEVICE_RUNTIME_ANDROID")" \
-	"$(simulator_slice "$SIMULATOR_RUNTIME_ANDROID")" \
-	"$DEVICE_RUNTIME_ANDROID.dSYM" "$SIMULATOR_RUNTIME_ANDROID.dSYM"
+if [ "$PACKAGE_ANDROID" -eq 1 ]; then
+	RUNTIME_FRAMEWORKS="$RUNTIME_FRAMEWORKS $RUNTIME_ANDROID_4K"
+	create_xcframework "$RUNTIME_ANDROID_4K" \
+		"$(device_slice "$DEVICE_RUNTIME_ANDROID")" \
+		"$(simulator_slice "$SIMULATOR_RUNTIME_ANDROID")" \
+		"$DEVICE_RUNTIME_ANDROID.dSYM" "$SIMULATOR_RUNTIME_ANDROID.dSYM"
+fi
 if [ -n "$AOT_FRAMEWORKS" ]; then
 	# The framework holds no debug information, so its dSYM is the binary's
 	# identity alone, which an archive's symbol collection expects.
@@ -546,7 +575,7 @@ for slice_platform in $PACKAGED_SLICES; do
 	ios-arm64) preset=kernarium-ios-device ;;
 	*) preset=kernarium-ios-simulator ;;
 	esac
-	if [ "$RUNTIMES" = all ]; then
+	if [ "$PACKAGE_LINUX" -eq 1 ]; then
 		binary="$STAGE/$RUNTIME_4K.xcframework/$slice/$RUNTIME_4K.framework/$RUNTIME_4K"
 		if LC_ALL=C grep -a -q KERNARIUM_BOOT_PAYLOAD "$binary"; then
 			[ "$AUTOMATION" -eq 1 ] ||
@@ -557,13 +586,15 @@ for slice_platform in $PACKAGED_SLICES; do
 		fi
 	fi
 
-	binary="$STAGE/$RUNTIME_ANDROID_4K.xcframework/$slice/$RUNTIME_ANDROID_4K.framework/$RUNTIME_ANDROID_4K"
-	if LC_ALL=C grep -a -q KERNARIUM_ANDROID_ADB_AUTH "$binary"; then
-		[ "$ANDROID_AUTOMATION" -eq 1 ] ||
-			fail "$RUNTIME_ANDROID_4K is an automation runtime; package it with --android-automation"
-	else
-		[ "$ANDROID_AUTOMATION" -eq 0 ] ||
-			fail "$RUNTIME_ANDROID_4K is a release runtime; build the $preset-android-automation preset"
+	if [ "$PACKAGE_ANDROID" -eq 1 ]; then
+		binary="$STAGE/$RUNTIME_ANDROID_4K.xcframework/$slice/$RUNTIME_ANDROID_4K.framework/$RUNTIME_ANDROID_4K"
+		if LC_ALL=C grep -a -q KERNARIUM_ANDROID_ADB_AUTH "$binary"; then
+			[ "$ANDROID_AUTOMATION" -eq 1 ] ||
+				fail "$RUNTIME_ANDROID_4K is an automation runtime; package it with --android-automation"
+		else
+			[ "$ANDROID_AUTOMATION" -eq 0 ] ||
+				fail "$RUNTIME_ANDROID_4K is a release runtime; build the $preset-android-automation preset"
+		fi
 	fi
 done
 
@@ -633,6 +664,8 @@ case $publish in
 esac
 if [ "$RUNTIMES" = android ]; then
 	printf '%s\n' "published Android runtime XCFrameworks: $OUTPUT"
+elif [ "$RUNTIMES" = linux ]; then
+	printf '%s\n' "published Linux runtime XCFrameworks: $OUTPUT"
 elif [ "$AUTOMATION" -eq 1 ] || [ "$ANDROID_AUTOMATION" -eq 1 ]; then
 	printf '%s\n' "published Kernarium automation XCFrameworks: $OUTPUT"
 else

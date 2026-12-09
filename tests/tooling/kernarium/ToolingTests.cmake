@@ -31,6 +31,20 @@ uml_add_tooling_test(
     TIMEOUT 240)
 
 uml_add_tooling_test(
+    NAME kernarium-package-runtime-selection
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_package_runtime_selection.py
+    LABELS kernarium;package
+    TIMEOUT 240)
+
+uml_add_tooling_test(
+    NAME kernarium-run-ios-mac-linux
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_run_ios_mac_linux.py
+    LABELS kernarium;package
+    TIMEOUT 120)
+
+uml_add_tooling_test(
     NAME kernarium-ipad-automation-keys
     COMMAND ${Python3_EXECUTABLE}
         ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_ipad_automation_keys.py
@@ -138,3 +152,11 @@ uml_add_tooling_test(
         ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_host_stop_paths.py
     LABELS kernarium
     TIMEOUT 30)
+
+uml_add_tooling_test(
+    NAME kernarium-linux-runtime-dependencies
+    COMMAND ${Python3_EXECUTABLE} -B
+        ${PROJECT_SOURCE_DIR}/tests/tooling/kernarium/test_linux_runtime_dependencies.py
+        --cmake ${CMAKE_COMMAND} --make-program ${CMAKE_MAKE_PROGRAM}
+    LABELS kernarium;package
+    TIMEOUT 300)

@@ -44,6 +44,7 @@ investigation date.
 | Mainline kernel policy, including the Android kernel product | [`../kernel/mainline-6.18/README.md`](../kernel/mainline-6.18/README.md) |
 | LineageOS 24 (Android 17) producer and guest image | [`../android/lineage-24/README.md`](../android/lineage-24/README.md) |
 | Linux guest images and the boot ramdisk | the README beside each producer under [`../tools/rootfs/`](../tools/rootfs/); the Vulkan guest image and its receipt: [`../tools/rootfs/vulkan/README.md`](../tools/rootfs/vulkan/README.md) |
+| Linux gaming and Apple builder reconnaissance | [`../tools/gaming/README.md`](../tools/gaming/README.md) |
 | Public and kernel ABI maintenance | [`../kernel/common/abi/README.md`](../kernel/common/abi/README.md) |
 | Licensing: the project licence, the rule by location, carried content | [`../LICENSES/README.md`](../LICENSES/README.md) |
 
