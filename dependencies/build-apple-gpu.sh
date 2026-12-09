@@ -455,7 +455,9 @@ mesa_setup()
 MESA_BUILD="$BUILDS/Mesa"
 MESA_PKG_CONFIG="$BUILDS/empty-mesa-pkgconfig"
 mkdir -p -- "$MESA_PKG_CONFIG"
-MESA_TOOL_PATH="$(dirname -- "$PYTHON"):$(dirname -- "$MESON"):$(dirname -- "$NINJA"):$APPLE_GPU_TOOL_PATH"
+# Preserve the selected grammar generators when clearing the build environment;
+# the system Bison may be older than the one whose version was checked.
+MESA_TOOL_PATH="$(dirname -- "$PYTHON"):$(dirname -- "$MESON"):$(dirname -- "$NINJA"):$(dirname -- "$BISON"):$(dirname -- "$FLEX"):$APPLE_GPU_TOOL_PATH"
 VENUS_PROTOCOL_GENERATED_SHA256=
 if [ "$SOFTWARE" -eq 0 ]; then
 	# The protocol producer runs out of tree against authenticated source, so

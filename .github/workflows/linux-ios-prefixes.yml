@@ -68,6 +68,11 @@ jobs:
       - name: Build the iOS network prefix
         run: dependencies/build-ios-network.sh --platform ios --jobs 2
 
+      - name: Test graphics prefix verification contracts
+        run: |
+          tests/tooling/dependencies/test_verify_apple_gpu_vulkan_prefix.sh
+          tests/tooling/dependencies/test_verify_apple_gpu_software_prefix.sh
+
       - name: Build the iOS hardware graphics prefix
         run: dependencies/build-apple-gpu.sh --platform ios --jobs 2
 
