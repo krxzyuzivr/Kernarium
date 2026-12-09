@@ -36,6 +36,20 @@ jobs:
           git config --local user.name "$KERNARIUM_BUILD_GIT_NAME"
           git config --local user.email "$KERNARIUM_BUILD_GIT_EMAIL"
 
+      # Only a fresh file-backed volume on this ephemeral runner is created.
+      # The kernel replay never resides on the default case-insensitive volume.
+      - name: Create a case-sensitive kernel workspace
+        run: |
+          diskutil image create blank || true
+          diskutil listFilesystems
+          hdiutil create -size 32g -type SPARSE -fs APFSX \
+            -volname LinuxKernelBuild "$RUNNER_TEMP/linux-kernel.sparseimage"
+          mkdir "$RUNNER_TEMP/linux-kernel-volume"
+          hdiutil attach "$RUNNER_TEMP/linux-kernel.sparseimage" -nobrowse \
+            -mountpoint "$RUNNER_TEMP/linux-kernel-volume"
+          printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$RUNNER_TEMP/linux-kernel-volume" \
+            > kernel/mainline-6.18/source-location.conf
+
       - name: Prepare kernel build executables
         run: |
           brew install autoconf automake bison flex gettext libtool gperf groff make pkgconf llvm@22 lld@22
@@ -64,18 +78,6 @@ jobs:
           dependencies/prepare.sh --archive-manifest dependencies/kernel-host-tools/archives.tsv
           dependencies/build-kernel-host-tools.sh --jobs 2
           dependencies/build-kernel-host-tools.sh --verify-only
-
-      # Only a fresh file-backed volume on this ephemeral runner is created.
-      # The kernel replay never resides on the default case-insensitive volume.
-      - name: Create a case-sensitive kernel workspace
-        run: |
-          hdiutil create -size 32g -type SPARSE -fs APFSX \
-            -volname LinuxKernelBuild "$RUNNER_TEMP/linux-kernel.sparseimage"
-          mkdir "$RUNNER_TEMP/linux-kernel-volume"
-          hdiutil attach "$RUNNER_TEMP/linux-kernel.sparseimage" -nobrowse \
-            -mountpoint "$RUNNER_TEMP/linux-kernel-volume"
-          printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$RUNNER_TEMP/linux-kernel-volume" \
-            > kernel/mainline-6.18/source-location.conf
 
       - name: Materialize and verify the pinned Linux replay
         run: |
