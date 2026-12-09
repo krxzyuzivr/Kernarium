@@ -40,12 +40,19 @@ jobs:
       # The kernel replay never resides on the default case-insensitive volume.
       - name: Create a case-sensitive kernel workspace
         run: |
-          diskutil image create blank || true
-          diskutil listFilesystems
-          hdiutil create -size 32g -type SPARSE -fs APFSX \
-            -volname LinuxKernelBuild "$RUNNER_TEMP/linux-kernel.sparseimage"
-          mkdir "$RUNNER_TEMP/linux-kernel-volume"
-          hdiutil attach "$RUNNER_TEMP/linux-kernel.sparseimage" -nobrowse \
+          diskutil image create blank --format ASIF --size 34359738368 \
+            --fs APFS --volumeName KernelBuildContainer "$RUNNER_TEMP/linux-kernel.asif"
+          mkdir "$RUNNER_TEMP/linux-kernel-container" "$RUNNER_TEMP/linux-kernel-volume"
+          hdiutil attach "$RUNNER_TEMP/linux-kernel.asif" -nobrowse \
+            -mountpoint "$RUNNER_TEMP/linux-kernel-container"
+          container=$(diskutil info -plist "$RUNNER_TEMP/linux-kernel-container" | python3 -c '
+          import plistlib, re, sys
+          value = plistlib.load(sys.stdin.buffer)["APFSContainerReference"]
+          if not re.fullmatch(r"disk[1-9][0-9]*", value):
+              raise SystemExit("invalid image container reference")
+          print(value)
+          ')
+          diskutil apfs addVolume "$container" APFSX LinuxKernelBuild \
             -mountpoint "$RUNNER_TEMP/linux-kernel-volume"
           printf 'UML_KERNEL_SOURCE_DIR=%s/linux\n' "$RUNNER_TEMP/linux-kernel-volume" \
             > kernel/mainline-6.18/source-location.conf
@@ -121,6 +128,6 @@ jobs:
       - name: Detach the temporary kernel volume
         if: always()
         run: |
-          if mount | grep -F " on $RUNNER_TEMP/linux-kernel-volume (" >/dev/null; then
-            hdiutil detach "$RUNNER_TEMP/linux-kernel-volume"
+          if mount | grep -F " on $RUNNER_TEMP/linux-kernel-container (" >/dev/null; then
+            hdiutil detach "$RUNNER_TEMP/linux-kernel-container"
           fi
