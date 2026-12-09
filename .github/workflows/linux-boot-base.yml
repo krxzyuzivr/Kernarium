@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: Linux ARM64 boot-base candidate
+
+on:
+  push:
+    branches: [linux-gaming]
+    paths:
+      - .github/workflows/linux-boot-base.yml
+      - tools/rootfs/starter/**
+      - tools/rootfs/producer.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boot-base:
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 180
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install native producer tools
+        run: |
+          test "$(uname -m)" = aarch64
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            bc bison build-essential cpio curl debootstrap e2fsprogs file flex \
+            gawk gdisk gettext git gzip libncurses-dev patch perl python3 \
+            rsync texinfo unzip wget xz-utils
+
+      - name: Build only the ARM64 Linux boot base
+        run: |
+          tools/rootfs/starter/build-all.sh \
+            --work "$RUNNER_TEMP/boot-base-work" \
+            --output "$RUNNER_TEMP/boot-base-candidate" \
+            --product boot-base-aarch64 --jobs 4
+
+      # Compare against the accepted bytes, but retain a new candidate for
+      # review. This job never edits a descriptor or accepts its own output.
+      - name: Compare with the accepted archive
+        run: |
+          if python3 -B tools/rootfs/boot-ramdisk/verify_base.py \
+            --descriptor tools/rootfs/boot-ramdisk/accepted-aarch64.env \
+            --archive "$RUNNER_TEMP/boot-base-candidate/uml-boot-base-aarch64.cpio.gz"; then
+            echo 'Archive matches the accepted boot base.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'A candidate was built. It does not match the accepted boot base and requires validation and separate acceptance before the app can consume it.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Save the candidate and producer manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Linux-arm64-boot-base-candidate
+          path: ${{ runner.temp }}/boot-base-candidate/
+          if-no-files-found: error
+          retention-days: 7

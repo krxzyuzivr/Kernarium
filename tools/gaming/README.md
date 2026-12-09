@@ -89,3 +89,9 @@ calls that consumer on an Apple runner. A fresh hosted runner lacks the
 accepted inputs and reports a build failure until they are supplied; this
 workflow does not manufacture or accept replacements. Successful builds upload
 the unsigned app, without declaring production readiness or device compatibility.
+
+The [boot-base candidate workflow](../../.github/workflows/linux-boot-base.yml)
+runs the existing starter producer on native ARM64 Linux and saves its archive
+and manifest. It compares the result with the accepted descriptor without
+changing it. A candidate that differs still requires boot validation and separate
+acceptance before the app consumer can use it.
