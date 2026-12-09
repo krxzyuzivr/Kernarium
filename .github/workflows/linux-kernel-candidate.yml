@@ -43,8 +43,8 @@ jobs:
           diskutil image create blank --format ASIF --size 34359738368 \
             --fs APFS --volumeName KernelBuildContainer "$RUNNER_TEMP/linux-kernel.asif"
           mkdir "$RUNNER_TEMP/linux-kernel-container" "$RUNNER_TEMP/linux-kernel-volume"
-          hdiutil attach "$RUNNER_TEMP/linux-kernel.asif" -nobrowse \
-            -mountpoint "$RUNNER_TEMP/linux-kernel-container"
+          diskutil image attach --mountOptions nobrowse \
+            --mountPoint "$RUNNER_TEMP/linux-kernel-container" "$RUNNER_TEMP/linux-kernel.asif"
           container=$(diskutil info -plist "$RUNNER_TEMP/linux-kernel-container" | python3 -c '
           import plistlib, re, sys
           value = plistlib.load(sys.stdin.buffer)["APFSContainerReference"]
@@ -129,5 +129,5 @@ jobs:
         if: always()
         run: |
           if mount | grep -F " on $RUNNER_TEMP/linux-kernel-container (" >/dev/null; then
-            hdiutil detach "$RUNNER_TEMP/linux-kernel-container"
+            diskutil eject "$RUNNER_TEMP/linux-kernel-container"
           fi
