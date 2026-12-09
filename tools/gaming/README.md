@@ -110,3 +110,6 @@ is a standalone producer on Apple ARM64. It builds the verified BTF tools,
 materializes the pinned Linux replay on a temporary case-sensitive volume and
 builds, publishes and verifies a Linux ARM64 kernel candidate. The application
 consumer remains separate and continues to require accepted artifacts.
+
+The source producers use the build operator's configured Git identity from
+repository Actions variables for patch replay. They fail when it is absent.

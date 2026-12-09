@@ -18,16 +18,22 @@ jobs:
     timeout-minutes: 180
     env:
       HOMEBREW_NO_AUTO_UPDATE: '1'
+      KERNARIUM_BUILD_GIT_NAME: ${{ vars.BUILD_GIT_NAME }}
+      KERNARIUM_BUILD_GIT_EMAIL: ${{ vars.BUILD_GIT_EMAIL }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Configure replay identity from the source commit
+      - name: Configure the build replay identity
         run: |
-          git config --local user.name "$(git log -1 --format=%an)"
-          git config --local user.email "$(git log -1 --format=%ae)"
+          test -n "$KERNARIUM_BUILD_GIT_NAME" && test -n "$KERNARIUM_BUILD_GIT_EMAIL" || {
+            echo 'Configure BUILD_GIT_NAME and BUILD_GIT_EMAIL as repository Actions variables.' >&2
+            exit 1
+          }
+          git config --local user.name "$KERNARIUM_BUILD_GIT_NAME"
+          git config --local user.email "$KERNARIUM_BUILD_GIT_EMAIL"
 
       # Homebrew supplies build executables only. The production builders
       # isolate their library discovery and verify their private prefixes.
